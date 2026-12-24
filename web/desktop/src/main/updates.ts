@@ -26,6 +26,14 @@ export function builtInKey(): string {
 export const LATEST_RELEASE = 'https://api.github.com/repos/justshivv/Opentune/releases/latest';
 export const RELEASES_PAGE = 'https://github.com/justshivv/Opentune/releases/latest';
 
+/** Set to `1` by a package manager's launcher (AUR/pacman, …) to turn updates off (#263). */
+export const DISABLE_UPDATES_ENV = 'NEPTUNE_DISABLE_UPDATES';
+
+/** Whether the launcher asked for no update checks or offers at all. */
+export function updatesDisabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env[DISABLE_UPDATES_ENV] === '1';
+}
+
 const AUTO_FIRST_MS = 15_000;
 const AUTO_EVERY_MS = 6 * 60 * 60 * 1000;
 const SMALL_LIMIT = 256 * 1024;
@@ -145,6 +153,8 @@ export function readRelease(json: unknown): Release | null {
 export interface UpdaterDeps {
   version: string;
   host: Host;
+  /** A package manager owns updates (see [updatesDisabled]): never look, offer or install. */
+  disabled?: boolean;
   /** The PEM public key built into the app; empty when this build has none. */
   publicKey: string;
   /** Where downloads go while they're checked. */
@@ -175,7 +185,12 @@ export class Updater {
 
   constructor(deps: UpdaterDeps) {
     this.deps = deps;
-    this.state = { current: deps.version, auto: deps.settings.get().auto, step: 'idle' };
+    this.state = {
+      current: deps.version,
+      auto: deps.disabled ? false : deps.settings.get().auto,
+      step: 'idle',
+      ...(deps.disabled ? { disabled: true, note: 'Updates are handled by your package manager.' } : {}),
+    };
   }
 
   get current(): DesktopUpdateState {
@@ -193,6 +208,7 @@ export class Updater {
   }
 
   setAuto(enabled: boolean): DesktopUpdateState {
+    if (this.deps.disabled) return this.state;
     this.deps.settings.set({ auto: enabled });
     this.set({ auto: enabled });
     this.stop();
@@ -201,7 +217,7 @@ export class Updater {
   }
 
   private schedule(delay: number): void {
-    if (!this.state.auto) return;
+    if (this.deps.disabled || !this.state.auto) return;
     clearTimeout(this.timer);
     this.timer = setTimeout(() => {
       void this.check().finally(() => this.schedule(AUTO_EVERY_MS));
@@ -210,7 +226,7 @@ export class Updater {
   }
 
   private set(change: Partial<DesktopUpdateState>, replace = false): DesktopUpdateState {
-    const base = { current: this.state.current, auto: this.state.auto };
+    const base = { current: this.state.current, auto: this.state.auto, ...(this.state.disabled ? { disabled: true } : {}) };
     this.state = replace ? ({ ...base, ...change } as DesktopUpdateState) : { ...this.state, ...change };
     this.deps.changed(this.state);
     return this.state;
@@ -218,6 +234,7 @@ export class Updater {
 
   /** Looks for a newer release. One look at a time; a download in progress is left alone. */
   check(): Promise<DesktopUpdateState> {
+    if (this.deps.disabled) return Promise.resolve(this.state);
     if (this.busy) return this.busy;
     this.busy = this.look().finally(() => {
       this.busy = null;
@@ -291,6 +308,7 @@ export class Updater {
 
   /** Downloads the update, checks its SHA-256 against the signed list, and installs it. */
   install(): Promise<DesktopUpdateState> {
+    if (this.deps.disabled) return Promise.reject(coded('forbidden', 'Updates are handled by your package manager.'));
     if (this.busy) return this.busy;
     this.busy = this.fetchAndInstall().finally(() => {
       this.busy = null;

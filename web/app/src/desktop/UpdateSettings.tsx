@@ -14,8 +14,9 @@ export function DesktopUpdateSection() {
   if (!state) return null;
   const busy = act.isPending;
   // Install what passed the checks; look again while there's nothing to install; nothing while it works.
-  const button =
-    state.step === 'available'
+  const button = state.disabled
+    ? null
+    : state.step === 'available'
       ? state.installable
         ? { label: `Install${state.size ? ` (${megabytes(state.size)})` : ''}`, run: () => act.mutate({ method: 'desktop.installUpdate' }) }
         : null
@@ -52,16 +53,18 @@ export function DesktopUpdateSection() {
             <div className="h-full rounded-full bg-key transition-[width] duration-300 ease-out" style={{ width: `${Math.round(progress * 100)}%` }} />
           </div>
         )}
-        <Toggle
-          label="Check for updates automatically"
-          detail="When NepTune starts and every six hours. It asks GitHub for the newest release and sends nothing about you."
-          checked={state.auto}
-          onChange={(enabled) => act.mutate({ method: 'desktop.setAutoUpdate', enabled })}
-        />
+        {!state.disabled && (
+          <Toggle
+            label="Check for updates automatically"
+            detail="When NepTune starts and every six hours. It asks GitHub for the newest release and sends nothing about you."
+            checked={state.auto}
+            onChange={(enabled) => act.mutate({ method: 'desktop.setAutoUpdate', enabled })}
+          />
+        )}
       </section>
       <p className={settingsUi.footer}>
         {note ? `${note} ` : ''}
-        Updates install only after their signature and checksum match the key built into NepTune.
+        {!state.disabled && 'Updates install only after their signature and checksum match the key built into NepTune.'}
       </p>
     </>
   );
