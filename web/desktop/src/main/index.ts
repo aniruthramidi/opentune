@@ -31,7 +31,7 @@ import { TdlTelegramClient } from './telegram/client.ts';
 import { tdlibHost, tdlibProblem } from './telegram/native.ts';
 import { STREAM_SCHEME } from './telegram/stream.ts';
 import { Telegram } from './telegram/telegram.ts';
-import { builtInKey, Updater, type InstallKind } from './updates.ts';
+import { builtInKey, Updater, updatesDisabled, type InstallKind } from './updates.ts';
 import { Vault } from './vault.ts';
 import { YouTubeSession } from './youtube.ts';
 
@@ -149,6 +149,7 @@ if (!app.requestSingleInstanceLock()) {
     const updater = new Updater({
       version: app.getVersion(),
       host: { platform: process.platform, arch: process.arch, appImage: process.env.APPIMAGE, execPath: process.execPath },
+      disabled: updatesDisabled(),
       publicKey: builtInKey(),
       downloadDir: app.getPath('temp'),
       fetch: (input, init) => globalThis.fetch(input, init),

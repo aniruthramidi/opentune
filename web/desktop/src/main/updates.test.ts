@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import type { DesktopUpdateState } from '@opentune/shared/bridge';
-import { isNewer, LATEST_RELEASE, parseSums, pickAsset, signatureHolds, Updater, type Host, type InstallKind, type ReleaseAsset } from './updates.ts';
+import { isNewer, LATEST_RELEASE, parseSums, pickAsset, signatureHolds, Updater, updatesDisabled, type Host, type InstallKind, type ReleaseAsset } from './updates.ts';
 
 const keys = generateKeyPairSync('ed25519');
 const PUBLIC = keys.publicKey.export({ type: 'spki', format: 'pem' }).toString();
@@ -77,6 +77,7 @@ test('a signature holds only for the same bytes and the same key', () => {
 
 interface Fixture {
   version?: string;
+  disabled?: boolean;
   publicKey?: string;
   installer?: Uint8Array;
   /** What the list says the installer's digest is; the real one by default. */
@@ -115,6 +116,7 @@ function setUp(f: Fixture = {}) {
   const updater = new Updater({
     version: f.version ?? '1.2.0',
     host: { platform: 'win32', arch: 'x64', execPath: 'C:\\NepTune\\NepTune.exe' },
+    disabled: f.disabled,
     publicKey: f.publicKey ?? PUBLIC,
     downloadDir,
     fetch: fakeFetch,
@@ -204,5 +206,22 @@ test('turning automatic checks off is kept', () => {
   assert.equal(updater.current.auto, true);
   assert.equal(updater.setAuto(false).auto, false);
   assert.equal(states.at(-1)?.auto, false);
+  updater.stop();
+});
+
+test('NEPTUNE_DISABLE_UPDATES=1 turns updates off; anything else leaves them on', async () => {
+  assert.equal(updatesDisabled({ NEPTUNE_DISABLE_UPDATES: '1' }), true);
+  assert.equal(updatesDisabled({ NEPTUNE_DISABLE_UPDATES: '0' }), false);
+  assert.equal(updatesDisabled({}), false);
+
+  const { updater, fetched, installs } = setUp({ disabled: true });
+  assert.equal(updater.current.disabled, true);
+  assert.equal(updater.current.auto, false);
+  updater.start();
+  assert.equal((await updater.check()).step, 'idle');
+  assert.equal(updater.setAuto(true).auto, false);
+  await assert.rejects(updater.install(), (e: { code?: string }) => e.code === 'forbidden');
+  assert.deepEqual(fetched, []);
+  assert.equal(installs.length, 0);
   updater.stop();
 });

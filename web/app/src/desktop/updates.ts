@@ -56,6 +56,7 @@ export function megabytes(bytes: number): string {
 /** One line for Settings. */
 export function updateText(state: DesktopUpdateState | null): string {
   if (!state) return 'Checking…';
+  if (state.disabled) return 'Managed by your package manager';
   switch (state.step) {
     case 'checking':
       return 'Checking…';

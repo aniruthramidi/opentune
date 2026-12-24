@@ -59,6 +59,13 @@ updates automatically" is off in Settings → About. A development run (`pnpm st
 looks by itself. Each look is one request to the GitHub API for the newest release. The
 checksum list and its signature are fetched only when that release is newer.
 
+A package manager that owns updates (for example an Arch Linux AUR package updated by
+pacman) can turn NepTune's own updates off by launching it with
+`NEPTUNE_DISABLE_UPDATES=1` in its environment. The app then never looks for a release,
+offers no update in Settings → About, and installs nothing itself; that page says updates
+are managed by the package manager. Any other value, or not setting it, leaves updates
+exactly as above.
+
 ## Names before 1.2.0
 
 The Kotlin app was called OpenTune before 1.2.0, and its files were `OpenTune-<tag>-…`. From

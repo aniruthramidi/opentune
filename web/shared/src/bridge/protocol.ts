@@ -238,6 +238,8 @@ export interface DesktopUpdateState {
   current: string;
   /** Looks for a new version when the app starts and every few hours. */
   auto: boolean;
+  /** A package manager owns updates (`NEPTUNE_DISABLE_UPDATES=1`): no checks or offers. */
+  disabled?: boolean;
   step: 'idle' | 'checking' | 'current' | 'available' | 'downloading' | 'opened' | 'failed';
   /** The newest release's version, once known. */
   latest?: string;
